@@ -1,8 +1,8 @@
 import streamlit as st
 import numpy as np
 import matplotlib.pyplot as plt
-import time
-
+import streamlit.components.v1 as components
+from matplotlib.animation import FuncAnimation
 # ==========================================
 # 0. Web Page Configuration
 # ==========================================
@@ -84,7 +84,6 @@ fwhm_n_km = BASE_FWHM_NARROW * (mass_ratio ** POWER_FWHM_NARROW)
 
 fwhm_b_nm = fwhm_b_km * (LAMBDA_0 / C_KM_S)
 fwhm_n_nm = fwhm_n_km * (LAMBDA_0 / C_KM_S)
-
 # ==========================================
 # 6. Main Layout (Left: 3D Dynamic / Right: 1D Static)
 # ==========================================
@@ -129,62 +128,59 @@ with col2:
     st.pyplot(fig_spec)
     plt.close(fig_spec)
 
-# [Left] 3D Animation Area
+# ==========================================
+# 7. Pre-rendered Animation (Smooth Playback)
+# ==========================================
 with col1:
     st.markdown("<h5 style='text-align: center; font-weight: bold; margin-bottom: 0px;'>3D Kinematics Geometry</h5>", unsafe_allow_html=True)
-    anim_container = st.empty()
-
-# ==========================================
-# 7. Real-time Animation Loop (Optimized)
-# ==========================================
-frame = 0
-
-while True:
-    # Reduced figsize for better rendering/transmission speed
-    fig_3d = plt.figure(figsize=(5.5, 6.0)) 
-    ax3d = fig_3d.add_subplot(111, projection='3d')
-    ax3d.set_axis_off()
-    ax3d.view_init(elev=30, azim=45)
     
-    limit = 2.5 * current_radius
-    ax3d.set_xlim([-limit, limit])
-    ax3d.set_ylim([-limit, limit])
-    ax3d.set_zlim([-limit/2, limit/2])
-    
-    # [Optimization] Reduced accretion disk polygons -> faster rendering
-    theta_d = np.linspace(0, 2*np.pi, 30) 
-    R_d_val = np.linspace(0.1, 1.0, 5) * current_radius
-    T, R_d = np.meshgrid(theta_d, R_d_val)
-    ax3d.plot_surface(R_d*np.cos(T), R_d*np.sin(T), np.zeros_like(T), color='cyan', alpha=0.2)
-    
-    # Black Hole Center
-    ax3d.scatter([0], [0], [0], color='black', s=100, edgecolor='white')
-    
-    # Text Labels & Radius Indicator
-    ax3d.text2D(0.4, 0.45, "Accretion Disk", transform=ax3d.transAxes, color='teal')
-    ax3d.text2D(0.65, 0.5, "Broad-Line Region", transform=ax3d.transAxes, color='olive')
-    ax3d.plot([0, 1.8 * current_radius], [0, 1.8 * current_radius], [0, 0], color='red', linestyle='-', linewidth=2)
-    ax3d.text(1.9 * current_radius, 1.9 * current_radius, 0, f" R: {current_radius:.1f} l-days", color='red', fontweight='bold')
-    
-    # [Optimization] Increased angular velocity for smoother visual perception
-    omega = 0.08 * (mass_ratio ** 0.1) 
-    current_theta = theta_blr_init + omega * frame
-    
-    # 3D Positions Calculation
-    X_blr = current_radius * r_blr * np.cos(current_theta)
-    Y_blr = current_radius * r_blr * np.sin(current_theta)
-    Z_blr = current_radius * z_blr
-    
-    # Plot Clouds
-    ax3d.scatter(X_blr, Y_blr, Z_blr, color='orange', s=18, alpha=0.8)
-    
-    # Render Frame
-    anim_container.pyplot(fig_3d)
-    
-    # Prevent Memory Leak
-    plt.close(fig_3d)
-    
-    frame += 1
-    
-    # Minimal Delay
-    time.sleep(0.01)
+    # 로딩 중임을 알려주는 스피너 UI 추가 (로딩의 답답함을 해소)
+    with st.spinner("Baking smooth animation... (Takes a few seconds)"):
+        fig_3d = plt.figure(figsize=(5.5, 6.0)) 
+        ax3d = fig_3d.add_subplot(111, projection='3d')
+        ax3d.set_axis_off()
+        ax3d.view_init(elev=30, azim=45)
+        
+        limit = 2.5 * current_radius
+        ax3d.set_xlim([-limit, limit])
+        ax3d.set_ylim([-limit, limit])
+        ax3d.set_zlim([-limit/2, limit/2])
+        
+        # 강착원반 
+        theta_d = np.linspace(0, 2*np.pi, 30) 
+        R_d_val = np.linspace(0.1, 1.0, 5) * current_radius
+        T, R_d = np.meshgrid(theta_d, R_d_val)
+        ax3d.plot_surface(R_d*np.cos(T), R_d*np.sin(T), np.zeros_like(T), color='cyan', alpha=0.2)
+        
+        # 블랙홀 중심점 및 텍스트/반경 라벨
+        ax3d.scatter([0], [0], [0], color='black', s=100, edgecolor='white')
+        ax3d.text2D(0.4, 0.45, "Accretion Disk", transform=ax3d.transAxes, color='teal')
+        ax3d.text2D(0.65, 0.5, "Broad-Line Region", transform=ax3d.transAxes, color='olive')
+        ax3d.plot([0, 1.8 * current_radius], [0, 1.8 * current_radius], [0, 0], color='red', linestyle='-', linewidth=2)
+        ax3d.text(1.9 * current_radius, 1.9 * current_radius, 0, f" R: {current_radius:.1f} l-days", color='red', fontweight='bold')
+        
+        # 초기 가스 구름 플로팅 (객체 저장)
+        X_init = current_radius * r_blr * np.cos(theta_blr_init)
+        Y_init = current_radius * r_blr * np.sin(theta_blr_init)
+        Z_init = current_radius * z_blr
+        scatter_clouds = ax3d.scatter(X_init, Y_init, Z_init, color='orange', s=18, alpha=0.8)
+        
+        # 애니메이션 프레임 업데이트 함수
+        omega = 0.08 * (mass_ratio ** 0.1) 
+        def update_frame(frame):
+            current_theta = theta_blr_init + omega * frame
+            X_blr = current_radius * r_blr * np.cos(current_theta)
+            Y_blr = current_radius * r_blr * np.sin(current_theta)
+            
+            # _offsets3d를 이용해 점들의 좌표만 빠르게 교체
+            scatter_clouds._offsets3d = (X_blr, Y_blr, Z_init)
+            return scatter_clouds,
+        
+        # 60프레임짜리 애니메이션 생성 (interval=33은 약 30fps 재생을 의미)
+        ani = FuncAnimation(fig_3d, update_frame, frames=60, interval=33, blit=False)
+        
+        # HTML/JS 비디오 플레이어 형태로 변환하여 화면에 출력
+        components.html(ani.to_jshtml(), height=650)
+        
+        # 메모리 반환
+        plt.close(fig_3d)
