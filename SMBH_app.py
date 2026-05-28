@@ -180,7 +180,7 @@ with col1:
         ani = FuncAnimation(fig_3d, update_frame, frames=60, interval=33, blit=False)
         
         # HTML/JS 비디오 플레이어 형태로 변환하여 화면에 출력
-        components.html(ani.to_jshtml(), height=650)
+        components.html(ani.to_jshtml(), height=800)
         
         # 메모리 반환
         plt.close(fig_3d)
